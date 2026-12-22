@@ -1,0 +1,14 @@
+.venv/
+qc/
+shots/
+shots.csv
+__pycache__/
+.pytest_cache/
+*.exr
+*.tif
+*.tiff
+*.png
+*.jpg
+*.mov
+*.mp4
+!docs/*.png

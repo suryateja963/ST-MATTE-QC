@@ -8,15 +8,15 @@ Matte QC reads a finished matte sequence (EXR, PNG or TIFF) and lists the frames
 
 ## Current state
 
-- [x] Step 1: project set-up (starter code exists; confirm the tests pass on this machine)
+- [ ] Step 1: project set-up (confirm the tests pass on this machine)
 - [ ] Step 2: run on one real matte
-- [ ] Step 3: answer key from real shots
-- [ ] Step 4: set the limits on real footage
-- [ ] Step 5: HTML report
-- [ ] Step 6: several people, accepted flags
-- [ ] Step 7: Nuke button
-- [ ] Step 8: connect the four matte tools
-- [ ] Step 9: CI
+- [ ] Step 3: answer key from real shots (`labels.csv` has its header; a person fills it in)
+- [ ] Step 4: set the limits on real footage (`score.py` is written; needs step 3)
+- [ ] Step 5: HTML report (written; someone new to it must try it)
+- [x] Step 6: several people, accepted flags
+- [ ] Step 7: Nuke button (written; try it in Nuke by hand)
+- [ ] Step 8: connect the four matte tools (after step 4, so untuned limits don't hold up four tools)
+- [ ] Step 9: CI (runs on every push; see that a broken check turns it red)
 - [ ] Step 10: release 0.1.0
 
 Tick a step only when its "Done when" test has passed. Update this list at the end of each session.
@@ -28,7 +28,7 @@ Tick a step only when its "Done when" test has passed. Update this list at the e
 uv venv --python 3.11
 uv pip install numpy opencv-python-headless "OpenEXR>=3.3" pytest
 
-# test: 21 tests, all must pass
+# test: 38 tests, all must pass (the panel test is skipped without PySide6)
 .venv\Scripts\python.exe -m pytest -q
 
 # run
@@ -43,7 +43,7 @@ uv pip install numpy opencv-python-headless "OpenEXR>=3.3" pytest
 | ST-MATTE_ANYTHING | EXR, `matte/matte.%04d.exr` | `A` for everyone, `matte.<name>` per person |
 | MAGIC-ROTO | PNG, `alpha_%05d_.png` | not needed |
 
-A wrong channel name prints the names in the file.
+`--channel all` checks every matte layer. Nuke's names work too (`anna.alpha` for `anna.A`). A wrong channel name prints the names in the file and exits with 3.
 
 ## Files
 
@@ -51,9 +51,11 @@ A wrong channel name prints the names in the file.
 | --- | --- |
 | `matteqc.py` | All checks and the command line |
 | `test_matteqc.py` | Drawn walking figure with planted faults, clean shots, an EXR command-line test |
-| `labels.csv`, `score.py` | Steps 3 and 4 (to write) |
-| `report.py` | Step 5 (to write) |
-| `nuke/` | Step 7 (to write) |
+| `test_features.py` | Set-up mistakes, cropped EXRs, layers, accepted flags, report, scoring |
+| `labels.csv`, `score.py` | Steps 3 and 4. `score.py` explains `shots.csv` and `split.csv` at its top |
+| `report.py` | Step 5: `qc.json` to one HTML file |
+| `nuke/` | Step 7: the menu item and the panel |
+| `test_nuke.py`, `nuke_check.py` | The panel with a stand-in for Nuke, and in a real Nuke |
 
 In `matteqc.py`:
 
@@ -62,11 +64,12 @@ In `matteqc.py`:
 - `shift_between(ref, cur)`: the whole-pixel move that lines two mattes up.
 - `biggest(mask)`: largest connected region and its box.
 - `analyse(frames, load, t=T)`: runs every check. `load(frame)` returns one alpha image, so other tools can call it without writing files. Keep this interface stable.
-- `main(argv)`: writes `qc.json` and `qc.csv`.
+- `to_display(...)`: puts a cropped EXR back in its full frame.
+- `main(argv)`: writes `qc.json`, `qc.csv` and `report.html`. Reads `accepted.json` from the same folder.
 
 **Exit codes:** 0 clean, 1 CHECK only, 2 at least one FAIL, 3 could not run.
 
-**A flag:** `{"frame", "level", "check", "value", "note", "box"}`. `box` is `[x, y, width, height]` in full-size pixels, or null.
+**A flag:** `{"frame", "level", "check", "value", "note", "box"}`. `main` adds `layer`, and `accepted` (`by`, `why`) where a person accepted it. `box` is `[x, y, width, height]` in full-size pixels, or null.
 
 ## Checks and starting limits
 
@@ -187,7 +190,8 @@ ST-ROTO first, because it should fix its open defect DEF-012. `area_jumps` in `s
 
 ## Known limits
 
-- A matte that is wrong in the same way on every frame passes.
+- Good frames near a fault can be flagged: 17 of 600 on the 10 drawn shots with faults (false `lost part` or `extra part`). Look at this in step 4.
+- A matte that is wrong in the same way on every frame passes, unless it is empty.
 - A fault longer than about 12 frames starts to look normal. The same happens when only a few frames are checked.
 - People entering, leaving or turning, fast zooms, rotations and scene cuts can cause false flags.
 - A lost part may be missed if another area grows by the same amount.
