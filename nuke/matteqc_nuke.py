@@ -48,6 +48,11 @@ def value(name, knob):
     return nuke.tcl("value %s.%s" % (name, knob))
 
 
+def typed(name, knob):
+    """The knob's text as typed. "value" fills in the frame number: m.####.exr becomes m.0000.exr, frame+499 becomes 0."""
+    return nuke.tcl("knob %s.%s" % (name, knob)) or ""      # TCL gives None for an empty knob
+
+
 def timeline(mode, text, first):
     """How far the timeline frame is from the file's frame number, or None if an expression is too complex."""
     mode, text = (mode or "").replace(" ", "").lower(), (text or "").strip()
@@ -73,7 +78,7 @@ def selected_read():
     if len(reads) != 1:
         raise Problem("Select one Read node with a matte sequence, then try again.")
     n = reads[0]
-    path = value(n, "file")
+    path = typed(n, "file")
     if "[" in path:                                     # an expression in the path
         path = nuke.tcl("filename %s" % n)
     if not path:
@@ -83,7 +88,7 @@ def selected_read():
     if not os.path.isabs(path):
         raise Problem("%s uses a relative path. Give it the full path, then try again:\n%s" % (n, path))
     first, last = int(float(value(n, "first"))), int(float(value(n, "last")))
-    return dict(name=n, pattern=path.replace("\\", "/"), first=first, last=last, shift=timeline(value(n, "frame_mode"), value(n, "frame"), first))
+    return dict(name=n, pattern=path.replace("\\", "/"), first=first, last=last, shift=timeline(value(n, "frame_mode"), typed(n, "frame"), first))
 
 
 def out_dir(pattern):

@@ -1,5 +1,5 @@
 """The Nuke side, with a stand-in for Nuke. nuke_check.py does the same in the real one."""
-import importlib.util, os, sys, time, types
+import importlib.util, os, re, sys, time, types
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -19,8 +19,11 @@ class FakeNuke(types.ModuleType):
         name, _, knob = arg.partition("."); name = name.replace("id_", "")
         if cmd == "class":
             return self.nodes[name]["class"]
-        if cmd == "value":
-            return name if knob == "name" else str(self.nodes[name].get(knob, ""))
+        if cmd == "knob":                                  # the text as typed, None when empty
+            return str(self.nodes[name].get(knob, "")) or None
+        if cmd == "value":                                 # like Nuke 17.1: fills in the frame number
+            v = name if knob == "name" else str(self.nodes[name].get(knob, ""))
+            return "0" if knob == "frame" else re.sub(r"#+|%0?\d*d", "0000", v) or None
         raise AssertionError(text)
 
     def frame(self, n):
@@ -55,6 +58,7 @@ def test_selected_read(env):
     else:
         read(nuke)
     r = m.selected_read(); assert (r["first"], r["last"], r["shift"]) == (1001, 1100, 0)
+    read(nuke, file=r["pattern"], frame_mode="start at", frame="1"); assert m.selected_read()["shift"] == -1000
     for bad in ("/shots/m.exr", "m.%04d.exr", ""):
         read(nuke, file=bad)
         with pytest.raises(m.Problem):
